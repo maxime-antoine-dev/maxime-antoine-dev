@@ -13,33 +13,48 @@
 
 ---
 
-`NestJS` `TypeScript` `React` `Angular` `Remix` `MongoDB` `PostgreSQL` `Redis` `NATS` `Docker` `Python` `LangGraph`
+<p align="center">
+  <code>NestJS</code> <code>TypeScript</code> <code>React</code> <code>Angular</code> <code>Remix</code> <code>MongoDB</code> <code>PostgreSQL</code> <code>Redis</code> <code>NATS</code> <code>Docker</code> <code>Python</code> <code>LangGraph</code>
+</p>
 
 ### Tech
 
-<p>
+<p align="center">
   <img alt="Tech stack" src="https://skillicons.dev/icons?i=ts,python,nestjs,nodejs,react,angular,remix,mongodb,postgres,redis,docker,githubactions,pytorch,sklearn,opencv,fastapi,d3,kotlin&perline=9">
 </p>
 
 ### Activity
 
 <!-- METRICS:START -->
-<p align="center">
+<p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./cards/stats-dark.svg">
-    <img alt="GitHub stats, private and organisation work included" src="./cards/stats-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="./cards/overview-dark.svg">
+    <img alt="Last 12 months: contributions, commits, pull requests, active days and streaks" src="./cards/overview-light.svg" width="100%">
   </picture>
 </p>
 
-<p align="center">
-  <img alt="Contributions over the last 30 days" src="https://github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev/graph?username=maxime-antoine-dev&theme=github-compact&hide_border=true&area=true&custom_title=Contributions%20over%20the%20last%2030%20days">
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./cards/contributions-dark.svg">
+    <img alt="Contributions per week over the last 12 months" src="./cards/contributions-light.svg" width="100%">
+  </picture>
 </p>
 
-<p align="center"><img alt="Overview, contribution calendar, pull requests and languages" src="./metrics.base.svg"></p>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./cards/languages-dark.svg">
+    <img alt="Most used languages" src="./cards/languages-light.svg" width="100%">
+  </picture>
+</p>
 
-<!-- Once WakaTime has a week of data (secret WAKATIME_API_KEY set), uncomment:
-<p align="center"><img alt="Coding time (WakaTime)" src="./metrics.wakatime.svg"></p>
+<!-- Once WakaTime has a few days of data, uncomment:
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./cards/wakatime-dark.svg">
+    <img alt="Coding time over the last 7 days (WakaTime)" src="./cards/wakatime-light.svg" width="100%">
+  </picture>
+</p>
 -->
 
-<sub>Most of my work lives in private repositories: the cards count it, but never show code or repository names. Refreshed daily by <a href=".github/workflows/metrics.yml">a workflow</a>.</sub>
+<p align="center"><sub>Most of my work lives in private repositories: these cards count it, but never show code or repository names. Refreshed daily by <a href=".github/workflows/metrics.yml">a workflow</a>.</sub></p>
 <!-- METRICS:END -->

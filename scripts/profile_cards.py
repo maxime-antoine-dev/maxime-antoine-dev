@@ -140,7 +140,8 @@ def wakatime():
         with urllib.request.urlopen(req, timeout=60) as res:
             data = json.load(res).get("data") or {}
     except urllib.error.HTTPError as err:
-        print(f"wakatime: HTTP {err.code}, card skipped")
+        detail = err.read(300).decode("utf-8", "replace").replace("\n", " ")
+        print(f"wakatime: HTTP {err.code}, card skipped: {detail}")
         return None
     seconds = data.get("total_seconds") or 0
     print(f"wakatime: status={data.get('status')} up_to_date={data.get('is_up_to_date')} seconds={seconds}")
