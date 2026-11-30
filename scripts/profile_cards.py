@@ -11,7 +11,8 @@ Env:
                     is recognised by its shape: daily coding activity, weekdays, or a
                     breakdown (languages, editors, categories or operating systems).
 
-Writes cards/{overview,contributions,languages}-{light,dark}.svg, and
+Writes cards/{overview-all,yearly,overview,contributions,monthly,languages}-{light,dark}.svg
+(the first two all-time, overview to monthly the last 12 months), and
 cards/wakatime-{light,dark}.svg when share URLs are configured (a waiting message
 until WakaTime has data).
 Standard library only; no repository name is ever written to a card.
@@ -27,6 +28,8 @@ from xml.sax.saxutils import escape
 
 LOGIN = "maxime-antoine-dev"
 OUT = "cards"
+# "All time" starts here: before it, one contribution in 2019 (sign-up day) and three empty years.
+FIRST_YEAR = 2023
 W = 840
 PAD = 20
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
@@ -67,16 +70,9 @@ def search_count(q):
                q=q)["search"]["issueCount"]
 
 
-def activity():
-    data = gql("""query($login:String!){ user(login:$login){ contributionsCollection{
-        totalCommitContributions restrictedContributionsCount
-        contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount } } } } } }""",
-               login=LOGIN)["user"]["contributionsCollection"]
-    weeks = [[(dt.date.fromisoformat(d["date"]), d["contributionCount"]) for d in w["contributionDays"]]
-             for w in data["contributionCalendar"]["weeks"]]
-    days = [d for w in weeks for d in w]
+def day_stats(days):
+    """Active days, streaks and busiest day over consecutive (date, count) pairs."""
     counts = [c for _, c in days]
-
     longest = run = 0
     for c in counts:
         run = run + 1 if c else 0
@@ -86,20 +82,68 @@ def activity():
         if not c:
             break
         current += 1
+    best_day, best = max(days, key=lambda d: d[1])
+    return dict(active=sum(1 for c in counts if c), longest=longest, current=current,
+                best=best, best_day=best_day)
+
+
+def activity():
+    data = gql("""query($login:String!){ user(login:$login){ contributionsCollection{
+        totalCommitContributions restrictedContributionsCount
+        contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount } } } } } }""",
+               login=LOGIN)["user"]["contributionsCollection"]
+    weeks = [[(dt.date.fromisoformat(d["date"]), d["contributionCount"]) for d in w["contributionDays"]]
+             for w in data["contributionCalendar"]["weeks"]]
+    days = [d for w in weeks for d in w]
+    s = day_stats(days)
 
     total = data["contributionCalendar"]["totalContributions"]
-    active = sum(1 for c in counts if c)
-    best_day, best = max(days, key=lambda d: d[1])
     since = days[0][0].isoformat()
     # Both PR numbers from the same search, over the same period, so "merged" is a subset of "opened".
     opened = search_count(f"is:pr author:{LOGIN} created:>={since}")
     merged = search_count(f"is:pr author:{LOGIN} is:merged created:>={since}")
     print(f"calendar {since}..{days[-1][0]}: total={total} commits={data['totalCommitContributions']} "
           f"restricted={data['restrictedContributionsCount']} prs opened={opened} merged={merged} "
-          f"active={active}/{len(days)} longest={longest} current={current} best={best}@{best_day}")
+          f"active={s['active']}/{len(days)} longest={s['longest']} current={s['current']} "
+          f"best={s['best']}@{s['best_day']}")
     return dict(weeks=weeks, days=len(days), total=total, commits=data["totalCommitContributions"],
-                opened=opened, merged=merged, active=active, longest=longest, current=current,
-                best=best, best_day=best_day, per_active_day=total / active if active else 0.0)
+                opened=opened, merged=merged, per_active_day=total / s["active"] if s["active"] else 0.0, **s)
+
+
+def all_time():
+    """Every year since FIRST_YEAR, one query each: a collection spans one year at most."""
+    years = gql("query($login:String!){ user(login:$login){ contributionsCollection{ contributionYears } } }",
+                login=LOGIN)["user"]["contributionsCollection"]["contributionYears"]
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    days, per_year, commits, restricted = [], [], 0, 0
+    # Every year, so a silent one cannot join two streaks.
+    for year in range(max(min(years), FIRST_YEAR), now.year + 1):
+        start = dt.datetime(year, 1, 1, tzinfo=dt.timezone.utc)
+        end = min(dt.datetime(year, 12, 31, 23, 59, 59, tzinfo=dt.timezone.utc), now)
+        data = gql("""query($login:String!, $start:DateTime!, $end:DateTime!){ user(login:$login){
+            contributionsCollection(from:$start, to:$end){ totalCommitContributions restrictedContributionsCount
+              contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount } } } } } }""",
+                   login=LOGIN, start=start.isoformat(), end=end.isoformat())["user"]["contributionsCollection"]
+        calendar = data["contributionCalendar"]
+        days += [(dt.date.fromisoformat(d["date"]), d["contributionCount"])
+                 for w in calendar["weeks"] for d in w["contributionDays"]]
+        per_year.append((year, calendar["totalContributions"]))
+        commits += data["totalCommitContributions"]
+        restricted += data["restrictedContributionsCount"]
+    days.sort()
+    first = next((i for i, (_, c) in enumerate(days) if c), 0)
+    days = days[first:]  # from the first contribution, so "active days of N" means something
+    s = day_stats(days)
+
+    total = sum(n for _, n in per_year)
+    opened = search_count(f"is:pr author:{LOGIN} created:>={FIRST_YEAR}-01-01")
+    merged = search_count(f"is:pr author:{LOGIN} is:merged created:>={FIRST_YEAR}-01-01")
+    print(f"all time {days[0][0]}..{days[-1][0]}: total={total} commits={commits} restricted={restricted} "
+          f"prs opened={opened} merged={merged} active={s['active']}/{len(days)} longest={s['longest']} "
+          f"best={s['best']}@{s['best_day']} years={per_year}")
+    return dict(per_year=per_year, since=days[0][0], last_day=days[-1][0], days=len(days), total=total,
+                commits=commits, opened=opened, merged=merged,
+                per_active_day=total / s["active"] if s["active"] else 0.0, **s)
 
 
 def languages():
@@ -230,9 +274,33 @@ def overview_card(a, t, updated):
         (fmt(a["best"]), f"Busiest day · {a['best_day'].day} {a['best_day']:%b %Y}"),
         (f"{a['per_active_day']:.1f}", "Contributions per active day"),
     ]
+    return tiles_card(t, "Last 12 months",
+                      f"private and organisation work included · updated {updated.day} {updated:%b %Y}",
+                      tiles, "Last 12 months of GitHub activity")
+
+
+def overview_all_card(a, t, updated):
+    busiest_year, in_year = max(a["per_year"], key=lambda p: p[1])
+    tiles = [
+        (fmt(a["total"]), "Contributions"),
+        (fmt(a["commits"]), "Commits"),
+        (fmt(a["merged"]), f"PRs merged · {fmt(a['opened'])} opened"),
+        (fmt(a["active"]), f"Active days · of {fmt(a['days'])}"),
+        (days_label(a["longest"]), "Longest streak"),
+        (fmt(in_year), f"Busiest year · {busiest_year}"),
+        (fmt(a["best"]), f"Busiest day · {a['best_day'].day} {a['best_day']:%b %Y}"),
+        (f"{a['per_active_day']:.1f}", "Contributions per active day"),
+    ]
+    return tiles_card(t, "All time",
+                      f"since {a['since']:%b %Y} · private and organisation work included · "
+                      f"updated {updated.day} {updated:%b %Y}",
+                      tiles, "All-time GitHub activity")
+
+
+def tiles_card(t, title, right, tiles, aria):
     cols, gap, th, top = 4, 12, 72, 54
     tw = (W - 2 * PAD - (cols - 1) * gap) / cols
-    body = [header(t, "Last 12 months", f"private and organisation work included · updated {updated.day} {updated:%b %Y}")]
+    body = [header(t, title, right)]
     for i, (value, label) in enumerate(tiles):
         x = PAD + (i % cols) * (tw + gap)
         y = top + (i // cols) * (th + gap)
@@ -240,7 +308,7 @@ def overview_card(a, t, updated):
                     f'<text x="{x + 16:.1f}" y="{y + 33}" font-size="24" font-weight="600">{escape(value)}</text>'
                     f'<text x="{x + 16:.1f}" y="{y + 55}" font-size="12" class="m">{escape(label)}</text>')
     height = top + 2 * th + gap + PAD
-    return svg(height, "".join(body), t, "Last 12 months of GitHub activity")
+    return svg(height, "".join(body), t, aria)
 
 
 def nice_step(maximum, ticks=4):
@@ -339,6 +407,35 @@ def monthly_card(a, t):
         if i == 0 or mo == 1:
             body.append(f'<text x="{cx:.1f}" y="{bottom + 34}" font-size="10" text-anchor="middle" class="m">{yr}</text>')
     return svg(bottom + 34 + PAD, "".join(body), t, "Contributions per month over the last 12 months")
+
+
+def yearly_card(a, t):
+    years = a["per_year"]
+    totals = [n for _, n in years]
+    peak = max(range(len(totals)), key=totals.__getitem__)
+    step = nice_step(max(totals))
+    ymax = step * 4
+    left, right, top, bottom = PAD + 40, W - PAD, 62, 232
+    slot = (right - left) / len(years)
+    bar = min(slot * 0.62, 72)
+    y = lambda v: bottom - (bottom - top) * v / ymax
+    body = [header(t, "Contributions per year",
+                   f"{fmt(a['total'])} since {a['since']:%b %Y} · busiest: {years[peak][0]}")]
+    for i in range(5):
+        v = step * i
+        body.append(f'<line x1="{left}" x2="{right}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="{t["grid"]}"/>'
+                    f'<text x="{left - 8}" y="{y(v) + 4:.1f}" font-size="11" text-anchor="end" class="m">{fmt(v)}</text>')
+    for i, (yr, v) in enumerate(years):
+        cx = left + i * slot + slot / 2
+        so_far = " so far" if yr == a["last_day"].year else ""
+        if v:
+            h = max(bottom - y(v), 2)
+            body.append(f'<rect x="{cx - bar / 2:.1f}" y="{bottom - h:.1f}" width="{bar:.1f}" height="{h:.1f}" rx="3" '
+                        f'fill="{t["peak"] if i == peak else t["bar"]}"><title>{yr}: {fmt(v)}{so_far}</title></rect>')
+        weight = ' font-weight="600"' if i == peak else ' class="m"'
+        body.append(f'<text x="{cx:.1f}" y="{y(v) - 7:.1f}" font-size="11" text-anchor="middle"{weight}>{fmt(v)}</text>'
+                    f'<text x="{cx:.1f}" y="{bottom + 20}" font-size="11" text-anchor="middle" class="m">{yr}{so_far}</text>')
+    return svg(bottom + 20 + PAD, "".join(body), t, f"Contributions per year since {a['since']:%b %Y}")
 
 
 def language_bar(items, t, top):
@@ -446,9 +543,10 @@ def main():
         sys.exit("GH_TOKEN is not set")
     os.makedirs(OUT, exist_ok=True)
     today = dt.date.today()
-    a, langs, waka = activity(), languages(), wakatime()
+    a, everything, langs, waka = activity(), all_time(), languages(), wakatime()
     for name, t in THEMES.items():
-        files = {"overview": overview_card(a, t, today), "contributions": contributions_card(a, t),
+        files = {"overview-all": overview_all_card(everything, t, today), "yearly": yearly_card(everything, t),
+                 "overview": overview_card(a, t, today), "contributions": contributions_card(a, t),
                  "monthly": monthly_card(a, t), "languages": languages_card(langs, t)}
         if waka:
             files["wakatime"] = wakatime_card(waka, t)

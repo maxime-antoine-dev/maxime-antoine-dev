@@ -28,6 +28,31 @@
 <!-- METRICS:START -->
 <p>
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./cards/overview-all-dark.svg">
+    <img alt="All time: contributions, commits, pull requests, active days, longest streak and busiest year" src="./cards/overview-all-light.svg" width="100%">
+  </picture>
+</p>
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./cards/yearly-dark.svg">
+    <img alt="Contributions per year since 2023" src="./cards/yearly-light.svg" width="100%">
+  </picture>
+</p>
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./cards/languages-dark.svg">
+    <img alt="Most used languages" src="./cards/languages-light.svg" width="100%">
+  </picture>
+</p>
+
+<details>
+<summary><b>Last 12 months</b></summary>
+<br>
+
+<p>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./cards/overview-dark.svg">
     <img alt="Last 12 months: contributions, commits, pull requests, active days and streaks" src="./cards/overview-light.svg" width="100%">
   </picture>
@@ -47,12 +72,7 @@
   </picture>
 </p>
 
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./cards/languages-dark.svg">
-    <img alt="Most used languages" src="./cards/languages-light.svg" width="100%">
-  </picture>
-</p>
+</details>
 
 <p>
   <picture>
