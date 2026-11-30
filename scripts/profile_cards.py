@@ -180,7 +180,7 @@ def overview_card(a, t, updated):
     tiles = [
         (fmt(a["total"]), "Contributions"),
         (fmt(a["commits"]), "Commits"),
-        (fmt(a["merged"]), f"Pull requests merged · {fmt(a['opened'])} opened"),
+        (fmt(a["merged"]), f"PRs merged · {fmt(a['opened'])} opened"),
         (fmt(a["active"]), f"Active days · of {a['days']}"),
         (days_label(a["longest"]), "Longest streak"),
         (days_label(a["current"]), "Current streak"),
