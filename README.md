@@ -1,10 +1,15 @@
-<h1 align="center">Maxime Antoine</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/name-dark.svg">
+    <img alt="Maxime Antoine" src="./assets/name-light.svg" width="600">
+  </picture>
+</p>
 
 <p align="center">
   <a href="https://github.com/DenverCoder1/readme-typing-svg">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://readme-typing-svg.demolab.com/?font=Fira+Code&size=22&duration=2500&pause=1200&color=58A6FF&center=true&vCenter=true&width=440&height=40&lines=I+build+AI+systems.;I+build+data+platforms.;I+build+experiences.;I+lead+engineering+teams.;I+also+play+chess.">
-      <img alt="I build AI systems. I build data platforms. I build experiences. I lead engineering teams. I also play chess." src="https://readme-typing-svg.demolab.com/?font=Fira+Code&size=22&duration=2500&pause=1200&color=0969DA&center=true&vCenter=true&width=440&height=40&lines=I+build+AI+systems.;I+build+data+platforms.;I+build+experiences.;I+lead+engineering+teams.;I+also+play+chess.">
+      <source media="(prefers-color-scheme: dark)" srcset="https://readme-typing-svg.demolab.com/?font=Fira+Code&size=22&duration=2500&pause=1200&color=58A6FF&center=true&vCenter=true&width=440&height=40&lines=I+lead+an+engineering+team.;I+build+AI+systems.;I+connect+people.;I+also+play+chess.">
+      <img alt="I lead an engineering team. I build AI systems. I connect people. I also play chess." src="https://readme-typing-svg.demolab.com/?font=Fira+Code&size=22&duration=2500&pause=1200&color=0969DA&center=true&vCenter=true&width=440&height=40&lines=I+lead+an+engineering+team.;I+build+AI+systems.;I+connect+people.;I+also+play+chess.">
     </picture>
   </a>
 </p>
@@ -91,5 +96,5 @@
 <!-- METRICS:END -->
 
 <p>
-  <img alt="Contribution calendar of the last year in 3D, night view" src="./profile-3d-contrib/profile-night-view.svg" width="100%">
+  <img alt="Contribution calendar of the last year in 3D, night green" src="./profile-3d-contrib/profile-night-green.svg" width="100%">
 </p>

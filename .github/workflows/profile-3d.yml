@@ -1,5 +1,5 @@
 # Draws the contribution calendar in 3D with yoshi389111/github-profile-3d-contrib,
-# every theme into profile-3d-contrib/; the README shows profile-night-view.svg.
+# every theme into profile-3d-contrib/; the README shows profile-night-green.svg.
 # Pinned to v0.9.3's commit. It keeps the built-in token, which reaches this repository
 # alone: the calendar still counts private work, since the profile shows private
 # contributions. 02:00 UTC is 03:00 in Paris in winter, apart from the koi (00:20)
