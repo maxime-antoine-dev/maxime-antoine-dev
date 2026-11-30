@@ -8,8 +8,8 @@
 <p align="center">
   <a href="https://github.com/DenverCoder1/readme-typing-svg">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://readme-typing-svg.demolab.com/?font=Fira+Code&size=22&duration=2500&pause=1200&color=58A6FF&center=true&vCenter=true&width=440&height=40&lines=I+lead+an+engineering+team.;I+build+AI+systems.;I+connect+people.;I+also+play+chess.">
-      <img alt="I lead an engineering team. I build AI systems. I connect people. I also play chess." src="https://readme-typing-svg.demolab.com/?font=Fira+Code&size=22&duration=2500&pause=1200&color=0969DA&center=true&vCenter=true&width=440&height=40&lines=I+lead+an+engineering+team.;I+build+AI+systems.;I+connect+people.;I+also+play+chess.">
+      <source media="(prefers-color-scheme: dark)" srcset="https://readme-typing-svg.demolab.com/?font=Fira+Code&size=22&duration=2500&pause=1200&color=58A6FF&center=true&vCenter=true&width=440&height=40&lines=I+lead+an+engineering+team.;I+build+AI+systems.;I+bridge+business+and+tech.;I+also+play+chess.">
+      <img alt="I lead an engineering team. I build AI systems. I bridge business and tech. I also play chess." src="https://readme-typing-svg.demolab.com/?font=Fira+Code&size=22&duration=2500&pause=1200&color=0969DA&center=true&vCenter=true&width=440&height=40&lines=I+lead+an+engineering+team.;I+build+AI+systems.;I+bridge+business+and+tech.;I+also+play+chess.">
     </picture>
   </a>
 </p>
