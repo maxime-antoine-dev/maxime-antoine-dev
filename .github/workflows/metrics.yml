@@ -1,0 +1,114 @@
+# Renders the profile's stat cards once a day.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   METRICS_TOKEN     classic PAT, scopes: repo, read:org, read:user.
+#                     Fine-grained tokens are refused by lowlighter/metrics.
+#                     `repo` is what lets private and organisation activity count;
+#                     no card below prints a private repository's name.
+#   WAKATIME_API_KEY  optional; the WakaTime card is skipped while it is unset.
+#
+# lowlighter/metrics is pinned to the commit of its `latest` branch (v3.34, the
+# last release — the project is unmaintained since 2023). Its achievements plugin
+# is left out on purpose: it queries the retired Projects (classic) API.
+name: Metrics
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: metrics
+  cancel-in-progress: false
+
+env:
+  HAS_WAKATIME: ${{ secrets.WAKATIME_API_KEY != '' }}
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # github-readme-stats cards (light + dark), committed with git.
+      - name: Stats card (light)
+        uses: stats-organization/github-readme-stats-action@e867442cca6115477f84d4b8c37dc6f340df6dbe # v2.1.1
+        with:
+          card: stats
+          path: cards/stats-light.svg
+          token: ${{ secrets.METRICS_TOKEN }}
+          options: username=maxime-antoine-dev&show_icons=true&hide_border=true&hide_rank=true&hide=stars,issues&show=prs_merged,reviews&theme=default
+      - name: Stats card (dark)
+        uses: stats-organization/github-readme-stats-action@e867442cca6115477f84d4b8c37dc6f340df6dbe # v2.1.1
+        with:
+          card: stats
+          path: cards/stats-dark.svg
+          token: ${{ secrets.METRICS_TOKEN }}
+          options: username=maxime-antoine-dev&show_icons=true&hide_border=true&hide_rank=true&hide=stars,issues&show=prs_merged,reviews&theme=github_dark
+      - name: Commit stats cards
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cards
+          git diff --cached --quiet || git commit -m "chore: refresh stats cards"
+          git push
+
+      # lowlighter/metrics — each step commits its own SVG through the API.
+      - name: Overview, calendar, pull requests, lines
+        uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # latest = v3.34
+        with:
+          filename: metrics.base.svg
+          token: ${{ secrets.METRICS_TOKEN }}
+          committer_message: "chore: refresh metrics"
+          config_timezone: Europe/Paris
+          base: header, activity, community, repositories
+          repositories_affiliations: owner, organization_member
+          plugin_isocalendar: yes
+          plugin_isocalendar_duration: full-year
+          plugin_followup: yes
+          plugin_followup_sections: user
+          plugin_lines: yes
+          plugin_lines_sections: base
+
+      - name: Languages
+        uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # latest = v3.34
+        with:
+          filename: metrics.languages.svg
+          token: ${{ secrets.METRICS_TOKEN }}
+          committer_message: "chore: refresh metrics"
+          base: ""
+          repositories_affiliations: owner, organization_member
+          plugin_languages: yes
+          plugin_languages_limit: 8
+          plugin_languages_ignored: html, css, scss, jupyter notebook, dockerfile, shell
+          plugin_languages_details: percentage
+
+      - name: Coding habits
+        uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # latest = v3.34
+        with:
+          filename: metrics.habits.svg
+          token: ${{ secrets.METRICS_TOKEN }}
+          committer_message: "chore: refresh metrics"
+          base: ""
+          config_timezone: Europe/Paris
+          plugin_habits: yes
+          plugin_habits_facts: yes
+          plugin_habits_charts: yes
+          plugin_habits_days: 30
+
+      - name: WakaTime
+        if: env.HAS_WAKATIME == 'true'
+        uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # latest = v3.34
+        with:
+          filename: metrics.wakatime.svg
+          token: ${{ secrets.METRICS_TOKEN }}
+          committer_message: "chore: refresh metrics"
+          base: ""
+          plugin_wakatime: yes
+          plugin_wakatime_token: ${{ secrets.WAKATIME_API_KEY }}
+          plugin_wakatime_days: 30
+          plugin_wakatime_sections: time, languages, editors
+          plugin_wakatime_repositories_visibility: public
