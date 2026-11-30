@@ -4,7 +4,8 @@
 # Secrets (Settings → Secrets and variables → Actions):
 #   METRICS_TOKEN     classic PAT, scopes: repo, read:org, read:user. It is what lets
 #                     private and organisation work count; no card prints a repository name.
-#   WAKATIME_API_KEY  optional; the WakaTime card is written once WakaTime has data.
+#   WAKATIME_SHARE_URLS  optional; WakaTime "embeddable chart" JSON URLs, space-separated.
+#                     WakaTime refuses API keys outside its editor plugins, hence the share feeds.
 name: Metrics
 
 on:
@@ -29,7 +30,7 @@ jobs:
         run: python3 scripts/profile_cards.py
         env:
           GH_TOKEN: ${{ secrets.METRICS_TOKEN }}
-          WAKATIME_API_KEY: ${{ secrets.WAKATIME_API_KEY }}
+          WAKATIME_SHARE_URLS: ${{ secrets.WAKATIME_SHARE_URLS }}
 
       - name: Commit cards
         run: |

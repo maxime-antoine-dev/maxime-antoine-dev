@@ -5,10 +5,15 @@ Env:
   GH_TOKEN          classic PAT (repo, read:org, read:user). It must be a token that
                     sees private and organisation contributions: the gh CLI's own
                     OAuth token reports most of them as "restricted" instead.
-  WAKATIME_API_KEY  optional. The WakaTime card is written only once WakaTime has data.
+  WAKATIME_SHARE_URLS  optional, whitespace-separated WakaTime "embeddable chart" JSON URLs
+                    (Settings → Share). WakaTime refuses API keys outside its editor
+                    plugins, so the card reads these public share feeds instead. Each feed
+                    is recognised by its shape: daily coding activity, weekdays, or a
+                    breakdown (languages, editors, categories or operating systems).
 
 Writes cards/{overview,contributions,languages}-{light,dark}.svg, and
-cards/wakatime-{light,dark}.svg when WakaTime answers with coding time.
+cards/wakatime-{light,dark}.svg when share URLs are configured (a waiting message
+until WakaTime has data).
 Standard library only; no repository name is ever written to a card.
 """
 import base64
@@ -126,30 +131,68 @@ def languages():
     return top
 
 
+EDITORS = {"VS Code", "Cursor", "Claude Code", "Zed", "Vim", "Neovim", "Emacs", "Xcode", "Android Studio",
+           "IntelliJ IDEA", "WebStorm", "PyCharm", "PhpStorm", "GoLand", "Rider", "CLion", "DataGrip",
+           "Sublime Text", "Terminal", "Windsurf", "Jupyter", "Visual Studio", "Chrome", "Firefox", "Figma"}
+SYSTEMS = {"Mac", "Linux", "Windows", "WSL", "Android", "iOS"}
+CATEGORIES = {"Coding", "Building", "Indexing", "Debugging", "Browsing", "Running Tests", "Writing Tests",
+              "Manual Testing", "Writing Docs", "Code Reviewing", "Communicating", "Researching", "Learning",
+              "Designing", "Planning", "AI Coding", "Meeting", "Supporting"}
+
+
+FALLBACK_COLORS = ["#8250df", "#bf3989", "#d4a72c", "#0598bc", "#e16f24", "#1f883d", "#6e7781"]
+
+
+def breakdown_title(names):
+    for title, known in (("Editors", EDITORS), ("Operating systems", SYSTEMS), ("Categories", CATEGORIES)):
+        if sum(n in known for n in names) * 2 > len(names):
+            return title
+    return "Languages"
+
+
+def seconds_of(item):
+    for path in (("total_seconds",), ("grand_total", "total_seconds"), ("average", "seconds")):
+        value = item
+        for key in path:
+            value = value.get(key) if isinstance(value, dict) else None
+        if isinstance(value, (int, float)):
+            return value
+    return None
+
+
 def wakatime():
-    key = os.environ.get("WAKATIME_API_KEY", "").strip()
-    if not key:
-        print("wakatime: no key, card skipped")
+    urls = os.environ.get("WAKATIME_SHARE_URLS", "").split()
+    if not urls:
+        print("wakatime: no share url, card skipped")
         return None
-    req = urllib.request.Request(
-        "https://wakatime.com/api/v1/users/current/stats/last_7_days",
-        headers={"Authorization": "Basic " + base64.b64encode(key.encode()).decode(),
-                 "User-Agent": "profile-cards"},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as res:
-            data = json.load(res).get("data") or {}
-    except urllib.error.HTTPError as err:
-        detail = err.read(300).decode("utf-8", "replace").replace("\n", " ")
-        print(f"wakatime: HTTP {err.code}, card skipped: {detail}")
-        return None
-    seconds = data.get("total_seconds") or 0
-    print(f"wakatime: status={data.get('status')} up_to_date={data.get('is_up_to_date')} seconds={seconds}")
-    if seconds <= 0:
-        return None
-    langs = [(l["name"], (l.get("percent") or 0) / 100, None) for l in data.get("languages", [])[:6]]
-    return dict(total=data.get("human_readable_total", ""), daily=data.get("human_readable_daily_average", ""),
-                langs=langs)
+    w = {"days": [], "weekdays": [], "breakdown": [], "breakdown_title": None}
+    for n, url in enumerate(urls, 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "profile-cards"})
+            with urllib.request.urlopen(req, timeout=60) as res:
+                body = json.load(res)
+        except (urllib.error.URLError, ValueError) as err:
+            print(f"wakatime: feed {n} failed ({err.__class__.__name__})")
+            continue
+        if "weekdays" in body:
+            items = body.get("weekdays") or []
+            w["weekdays"] = [(i.get("name", "?"), seconds_of(i)) for i in items if seconds_of(i) is not None]
+            print(f"wakatime: feed {n} = weekdays, status={body.get('status')}, "
+                  f"items={len(items)}, keys={sorted(items[0]) if items else []}")
+            continue
+        data = body.get("data") or []
+        if data and isinstance(data[0], dict) and "grand_total" in data[0]:
+            w["days"] = [(dt.date.fromisoformat(d["range"]["date"]), d["grand_total"]["total_seconds"] or 0)
+                         for d in data]
+            print(f"wakatime: feed {n} = daily activity, {len(data)} days, "
+                  f"{sum(s for _, s in w['days']) / 3600:.1f} h")
+        else:
+            w["breakdown"] = [(x["name"], (x.get("percent") or 0) / 100, x.get("color"))
+                              for x in data if isinstance(x, dict) and x.get("name")]
+            w["breakdown_title"] = breakdown_title([name for name, _, _ in w["breakdown"]])
+            print(f"wakatime: feed {n} = breakdown ({w['breakdown_title']}), items={len(w['breakdown'])}, "
+                  f"keys={sorted(data[0]) if data else []}")
+    return w
 
 
 # ---------------------------------------------------------------- svg
@@ -205,7 +248,8 @@ def nice_step(maximum, ticks=4):
     mag = 10 ** (len(str(int(raw))) - 1)
     for m in (1, 2, 2.5, 5, 10):
         if raw <= m * mag:
-            return int(m * mag) or 1
+            step = m * mag
+            return int(step) if step == int(step) else step
     return int(10 * mag)
 
 
@@ -328,10 +372,71 @@ def languages_card(items, t):
                t, "Most used languages")
 
 
+def duration(seconds):
+    h, m = divmod(int(round(seconds / 60)), 60)
+    return f"{h} h {m:02d}" if h else f"{m} min"
+
+
 def wakatime_card(w, t):
-    body, bottom = language_bar(w["langs"], t, 56)
-    return svg(bottom, header(t, f"Coding time · {w['total']} over the last 7 days",
-                              f"{w['daily']} a day on average · via WakaTime") + body, t, "Coding time (WakaTime)")
+    days, weekdays, breakdown = w["days"], w["weekdays"], w["breakdown"]
+    total = sum(s for _, s in days)
+    coding_days = sum(1 for _, s in days if s)
+    right = (f"last {len(days)} days · {duration(total)} · {duration(total / coding_days)} per coding day · via WakaTime"
+             if total else "via WakaTime")
+    body = [header(t, "Coding time", right)]
+    if not (total or breakdown or any(s for _, s in weekdays)):
+        body.append(f'<text x="{PAD}" y="68" font-size="13" class="m">Collecting data: the first numbers '
+                    f'appear after a day of coding.</text>')
+        return svg(92, "".join(body), t, "Coding time (WakaTime)")
+
+    bottom = 44
+    if total:  # daily bars, in hours
+        hours = [s / 3600 for _, s in days]
+        step = nice_step(max(hours))
+        ymax = step * 4
+        left, right_x, top, bottom = PAD + 34, W - PAD, 62, 192
+        slot = (right_x - left) / len(days)
+        bar = slot * 0.66
+        y = lambda v: bottom - (bottom - top) * v / ymax
+        for i in range(5):
+            v = step * i
+            body.append(f'<line x1="{left}" x2="{right_x}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="{t["grid"]}"/>'
+                        f'<text x="{left - 8}" y="{y(v) + 4:.1f}" font-size="11" text-anchor="end" class="m">{v:g} h</text>')
+        for i, ((day, s), v) in enumerate(zip(days, hours)):
+            cx = left + i * slot + slot / 2
+            if v:
+                h = max(bottom - y(v), 2)
+                body.append(f'<rect x="{cx - bar / 2:.1f}" y="{bottom - h:.1f}" width="{bar:.1f}" height="{h:.1f}" '
+                            f'rx="2" fill="{t["bar"]}"><title>{day.day} {day:%b}: {duration(s)}</title></rect>')
+            if i % 7 == 0:
+                body.append(f'<text x="{cx:.1f}" y="{bottom + 18}" font-size="11" text-anchor="middle" class="m">'
+                            f'{day.day} {day:%b}</text>')
+        bottom += 18
+    if breakdown:
+        top = bottom + 48
+        body.append(f'<text x="{PAD}" y="{top - 12}" font-size="13" font-weight="600">{w["breakdown_title"]}</text>')
+        spare = iter(FALLBACK_COLORS)  # share feeds may omit colours: keep each slice distinct
+        items = [(name, share, color or next(spare, None)) for name, share, color in breakdown[:7]]
+        rest = sum(share for _, share, _ in breakdown[7:])
+        if rest > 0.0005:
+            items.append(("Other", rest, None))
+        part, bottom = language_bar(items, t, top)
+        body.append(part)
+        bottom -= PAD - 2
+    if any(s for _, s in weekdays):
+        top = bottom + 48
+        body.append(f'<text x="{PAD}" y="{top - 12}" font-size="13" font-weight="600">By weekday</text>')
+        peak = max(s for _, s in weekdays)
+        col = (W - 2 * PAD) / len(weekdays)
+        for i, (name, s) in enumerate(weekdays):
+            cx = PAD + i * col + col / 2
+            h = 46 * s / peak if peak else 0
+            body.append(f'<rect x="{cx - 14:.1f}" y="{top + 46 - h:.1f}" width="28" height="{max(h, 2):.1f}" rx="3" '
+                        f'fill="{t["peak"] if s == peak else t["bar"]}"/>'
+                        f'<text x="{cx:.1f}" y="{top + 62}" font-size="11" text-anchor="middle" class="m">{escape(name[:3])}</text>'
+                        f'<text x="{cx:.1f}" y="{top + 76}" font-size="11" text-anchor="middle">{duration(s)}</text>')
+        bottom = top + 76
+    return svg(bottom + PAD, "".join(body), t, "Coding time (WakaTime)")
 
 
 # ---------------------------------------------------------------- main
