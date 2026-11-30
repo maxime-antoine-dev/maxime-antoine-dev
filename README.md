@@ -11,6 +11,10 @@
   <a href="https://www.chess.com/member/maxime_chess_fr"><img alt="Chess.com rapid rating" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.chess.com%2Fpub%2Fplayer%2Fmaxime_chess_fr%2Fstats&query=%24.chess_rapid.last.rating&label=Chess.com%20rapid&logo=chessdotcom&logoColor=white&color=81B64C&style=flat-square&cacheSeconds=86400"></a>
 </p>
 
+<p align="center">
+  <img src="koi/koi.gif" width="256" alt="My koi, redrawn every night from my GitHub activity">
+</p>
+
 ---
 
 <p align="center">

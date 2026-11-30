@@ -1,0 +1,43 @@
+# Draws the profile's koi with yalongwastaken/git-koi, from the account's public activity,
+# just after midnight UTC so it shows the day that just ended.
+# The Action is pinned to v1.0.2's commit: before 1.1.0 release tags can move, and 1.0.2
+# checks the downloaded binary by checksum only. It keeps the built-in token, which
+# reaches this repository alone, for this job.
+name: Koi
+
+on:
+  schedule:
+    - cron: "20 0 * * *"
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/koi.yml]
+
+permissions:
+  contents: write
+
+concurrency: koi
+
+jobs:
+  koi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: yalongwastaken/git-koi@7305e9b1fadee6f43d3b4fa543a25d4cde79856e # v1.0.2
+        with:
+          body: white
+          output-dir: koi
+
+      - name: Commit the koi if it changed
+        shell: bash
+        run: |
+          git add koi/koi.gif
+          if git diff --cached --quiet; then
+            echo "The koi is unchanged; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "chore: draw the day's koi"
+          git pull --quiet --rebase
+          git push --quiet
