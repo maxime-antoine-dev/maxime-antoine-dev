@@ -31,11 +31,11 @@
 
 ---
 
+### Tech
+
 <p align="center">
   <code>NestJS</code> <code>TypeScript</code> <code>React</code> <code>Angular</code> <code>Remix</code> <code>MongoDB</code> <code>PostgreSQL</code> <code>Redis</code> <code>NATS</code> <code>Docker</code> <code>Python</code> <code>LangGraph</code>
 </p>
-
-### Tech
 
 <p align="center">
   <img alt="Tech stack" src="https://skillicons.dev/icons?i=ts,python,nestjs,nodejs,react,angular,remix,mongodb,postgres,redis,docker,githubactions,pytorch,sklearn,opencv,fastapi,d3,kotlin&perline=9">
