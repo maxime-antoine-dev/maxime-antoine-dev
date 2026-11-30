@@ -11,8 +11,8 @@ Env:
                     is recognised by its shape: daily coding activity, weekdays, or a
                     breakdown (languages, editors, categories or operating systems).
 
-Writes cards/{overview-all,yearly,overview,contributions,monthly,languages}-{light,dark}.svg
-(the first two all-time, overview to monthly the last 12 months), and
+Writes cards/{overview-all,overview,contributions,monthly,languages}-{light,dark}.svg
+(overview-all since FIRST_YEAR, overview to monthly the last 12 months), and
 cards/wakatime-{light,dark}.svg when share URLs are configured (a waiting message
 until WakaTime has data).
 Standard library only; no repository name is ever written to a card.
@@ -141,7 +141,7 @@ def all_time():
     print(f"all time {days[0][0]}..{days[-1][0]}: total={total} commits={commits} restricted={restricted} "
           f"prs opened={opened} merged={merged} active={s['active']}/{len(days)} longest={s['longest']} "
           f"best={s['best']}@{s['best_day']} years={per_year}")
-    return dict(per_year=per_year, since=days[0][0], last_day=days[-1][0], days=len(days), total=total,
+    return dict(per_year=per_year, since=days[0][0], days=len(days), total=total,
                 commits=commits, opened=opened, merged=merged,
                 per_active_day=total / s["active"] if s["active"] else 0.0, **s)
 
@@ -409,35 +409,6 @@ def monthly_card(a, t):
     return svg(bottom + 34 + PAD, "".join(body), t, "Contributions per month over the last 12 months")
 
 
-def yearly_card(a, t):
-    years = a["per_year"]
-    totals = [n for _, n in years]
-    peak = max(range(len(totals)), key=totals.__getitem__)
-    step = nice_step(max(totals))
-    ymax = step * 4
-    left, right, top, bottom = PAD + 40, W - PAD, 62, 232
-    slot = (right - left) / len(years)
-    bar = min(slot * 0.62, 72)
-    y = lambda v: bottom - (bottom - top) * v / ymax
-    body = [header(t, "Contributions per year",
-                   f"{fmt(a['total'])} since {a['since']:%b %Y} · busiest: {years[peak][0]}")]
-    for i in range(5):
-        v = step * i
-        body.append(f'<line x1="{left}" x2="{right}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="{t["grid"]}"/>'
-                    f'<text x="{left - 8}" y="{y(v) + 4:.1f}" font-size="11" text-anchor="end" class="m">{fmt(v)}</text>')
-    for i, (yr, v) in enumerate(years):
-        cx = left + i * slot + slot / 2
-        so_far = " so far" if yr == a["last_day"].year else ""
-        if v:
-            h = max(bottom - y(v), 2)
-            body.append(f'<rect x="{cx - bar / 2:.1f}" y="{bottom - h:.1f}" width="{bar:.1f}" height="{h:.1f}" rx="3" '
-                        f'fill="{t["peak"] if i == peak else t["bar"]}"><title>{yr}: {fmt(v)}{so_far}</title></rect>')
-        weight = ' font-weight="600"' if i == peak else ' class="m"'
-        body.append(f'<text x="{cx:.1f}" y="{y(v) - 7:.1f}" font-size="11" text-anchor="middle"{weight}>{fmt(v)}</text>'
-                    f'<text x="{cx:.1f}" y="{bottom + 20}" font-size="11" text-anchor="middle" class="m">{yr}{so_far}</text>')
-    return svg(bottom + 20 + PAD, "".join(body), t, f"Contributions per year since {a['since']:%b %Y}")
-
-
 def language_bar(items, t, top):
     left, right, h = PAD, W - PAD, 10
     width = right - left
@@ -545,7 +516,7 @@ def main():
     today = dt.date.today()
     a, everything, langs, waka = activity(), all_time(), languages(), wakatime()
     for name, t in THEMES.items():
-        files = {"overview-all": overview_all_card(everything, t, today), "yearly": yearly_card(everything, t),
+        files = {"overview-all": overview_all_card(everything, t, today),
                  "overview": overview_card(a, t, today), "contributions": contributions_card(a, t),
                  "monthly": monthly_card(a, t), "languages": languages_card(langs, t)}
         if waka:
