@@ -74,12 +74,7 @@ work across the team, and stay hands-on until each release is deployed and stabl
   <img alt="Contributions over the last 30 days" src="https://github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev/graph?username=maxime-antoine-dev&theme=github-compact&hide_border=true&area=true&custom_title=Contributions%20over%20the%20last%2030%20days">
 </p>
 
-<p align="center"><img alt="Overview, contribution calendar, pull requests and lines of code" src="./metrics.base.svg"></p>
-
-<p align="center">
-  <img alt="Languages" src="./metrics.languages.svg" width="49%">
-  <img alt="Coding habits" src="./metrics.habits.svg" width="49%">
-</p>
+<p align="center"><img alt="Overview, contribution calendar, pull requests and languages" src="./metrics.base.svg"></p>
 
 <!-- Once WakaTime has a week of data (secret WAKATIME_API_KEY set), uncomment:
 <p align="center"><img alt="Coding time (WakaTime)" src="./metrics.wakatime.svg"></p>
