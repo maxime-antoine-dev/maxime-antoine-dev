@@ -31,8 +31,6 @@
 
 ---
 
-### Tech
-
 <p align="center">
   <code>NestJS</code> <code>TypeScript</code> <code>React</code> <code>Angular</code> <code>Remix</code> <code>MongoDB</code> <code>PostgreSQL</code> <code>Redis</code> <code>NATS</code> <code>Docker</code> <code>Python</code> <code>LangGraph</code>
 </p>
