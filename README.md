@@ -42,6 +42,13 @@
 
 <p>
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./cards/monthly-dark.svg">
+    <img alt="Contributions per month over the last 12 months" src="./cards/monthly-light.svg" width="100%">
+  </picture>
+</p>
+
+<p>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./cards/languages-dark.svg">
     <img alt="Most used languages" src="./cards/languages-light.svg" width="100%">
   </picture>
