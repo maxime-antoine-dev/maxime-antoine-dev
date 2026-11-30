@@ -43,14 +43,14 @@ jobs:
           card: stats
           path: cards/stats-light.svg
           token: ${{ secrets.METRICS_TOKEN }}
-          options: username=maxime-antoine-dev&show_icons=true&hide_border=true&hide_rank=true&hide=stars,issues&show=prs_merged&theme=default
+          options: username=maxime-antoine-dev&show_icons=true&hide_border=true&hide_rank=true&disable_animations=true&hide=stars,issues&show=prs_merged&theme=default
       - name: Stats card (dark)
         uses: stats-organization/github-readme-stats-action@e867442cca6115477f84d4b8c37dc6f340df6dbe # v2.1.1
         with:
           card: stats
           path: cards/stats-dark.svg
           token: ${{ secrets.METRICS_TOKEN }}
-          options: username=maxime-antoine-dev&show_icons=true&hide_border=true&hide_rank=true&hide=stars,issues&show=prs_merged&theme=github_dark
+          options: username=maxime-antoine-dev&show_icons=true&hide_border=true&hide_rank=true&disable_animations=true&hide=stars,issues&show=prs_merged&theme=github_dark
       - name: Commit stats cards
         run: |
           git config user.name "github-actions[bot]"
