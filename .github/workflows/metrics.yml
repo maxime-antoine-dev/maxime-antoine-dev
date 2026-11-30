@@ -12,7 +12,7 @@
 # is left out on purpose: it queries the retired Projects (classic) API. So are
 # habits (crashes on today's push-event payloads) and lines (renders 0 / 0), and the
 # base "community" / "repositories" sections, which only show zeros here.
-# Languages live in the base step: run with `base: ""` it listed none.
+# Languages live in the base step.
 name: Metrics
 
 on:
@@ -69,6 +69,9 @@ jobs:
           config_timezone: Europe/Paris
           base: header, activity
           repositories_affiliations: owner, organization_member
+          # 100 repositories per GraphQL page time out once org repos are included
+          # (GitHub answers with an HTML error page and the languages come back empty).
+          repositories_batch: 20
           plugin_isocalendar: yes
           plugin_isocalendar_duration: full-year
           plugin_followup: yes
