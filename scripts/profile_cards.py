@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Render the profile's activity cards, light and dark, from the GitHub GraphQL API.
+
+Env:
+  GH_TOKEN          classic PAT (repo, read:org, read:user). It must be a token that
+                    sees private and organisation contributions: the gh CLI's own
+                    OAuth token reports most of them as "restricted" instead.
+  WAKATIME_API_KEY  optional. The WakaTime card is written only once WakaTime has data.
+
+Writes cards/{overview,contributions,languages}-{light,dark}.svg, and
+cards/wakatime-{light,dark}.svg when WakaTime answers with coding time.
+Standard library only; no repository name is ever written to a card.
+"""
+import base64
+import datetime as dt
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from xml.sax.saxutils import escape
+
+LOGIN = "maxime-antoine-dev"
+OUT = "cards"
+W = 840
+PAD = 20
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
+# Markup, notebooks and tooling: they inflate byte counts without being "languages I write".
+IGNORED = {
+    "HTML", "CSS", "SCSS", "Sass", "Less", "Jupyter Notebook", "Dockerfile", "Shell",
+    "MDX", "PLpgSQL", "Handlebars", "EJS", "Makefile", "Procfile", "Batchfile",
+    "PowerShell", "Smarty", "Twig", "Hack",
+}
+THEMES = {
+    "light": dict(text="#1f2328", muted="#59636e", border="#d1d9e0", grid="#eaeef2",
+                  tile="#f6f8fa", bar="#4ac26b", peak="#1a7f37", avg="#818b98", other="#c5ccd3"),
+    "dark": dict(text="#f0f6fc", muted="#9198a1", border="#3d444d", grid="#262c36",
+                 tile="#151b23", bar="#2ea043", peak="#56d364", avg="#656c76", other="#3d444d"),
+}
+
+TOKEN = os.environ.get("GH_TOKEN", "")
+
+
+# ---------------------------------------------------------------- data
+
+def gql(query, **variables):
+    req = urllib.request.Request(
+        "https://api.github.com/graphql",
+        data=json.dumps({"query": query, "variables": variables}).encode(),
+        headers={"Authorization": f"bearer {TOKEN}", "Content-Type": "application/json",
+                 "User-Agent": "profile-cards"},
+    )
+    with urllib.request.urlopen(req, timeout=90) as res:
+        body = json.load(res)
+    if body.get("errors"):
+        raise RuntimeError(json.dumps(body["errors"])[:500])
+    return body["data"]
+
+
+def search_count(q):
+    return gql("query($q:String!){ search(query:$q, type:ISSUE, first:1){ issueCount } }",
+               q=q)["search"]["issueCount"]
+
+
+def activity():
+    data = gql("""query($login:String!){ user(login:$login){ contributionsCollection{
+        totalCommitContributions restrictedContributionsCount
+        contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount } } } } } }""",
+               login=LOGIN)["user"]["contributionsCollection"]
+    weeks = [[(dt.date.fromisoformat(d["date"]), d["contributionCount"]) for d in w["contributionDays"]]
+             for w in data["contributionCalendar"]["weeks"]]
+    days = [d for w in weeks for d in w]
+    counts = [c for _, c in days]
+
+    longest = run = 0
+    for c in counts:
+        run = run + 1 if c else 0
+        longest = max(longest, run)
+    current = 0
+    for c in reversed(counts[:-1] if counts[-1] == 0 else counts):  # today may not have started
+        if not c:
+            break
+        current += 1
+
+    total = data["contributionCalendar"]["totalContributions"]
+    active = sum(1 for c in counts if c)
+    best_day, best = max(days, key=lambda d: d[1])
+    since = days[0][0].isoformat()
+    # Both PR numbers from the same search, over the same period, so "merged" is a subset of "opened".
+    opened = search_count(f"is:pr author:{LOGIN} created:>={since}")
+    merged = search_count(f"is:pr author:{LOGIN} is:merged created:>={since}")
+    print(f"calendar {since}..{days[-1][0]}: total={total} commits={data['totalCommitContributions']} "
+          f"restricted={data['restrictedContributionsCount']} prs opened={opened} merged={merged} "
+          f"active={active}/{len(days)} longest={longest} current={current} best={best}@{best_day}")
+    return dict(weeks=weeks, days=len(days), total=total, commits=data["totalCommitContributions"],
+                opened=opened, merged=merged, active=active, longest=longest, current=current,
+                best=best, best_day=best_day, per_active_day=total / active if active else 0.0)
+
+
+def languages():
+    query = """query($login:String!, $after:String){ user(login:$login){
+        repositories(first:20, after:$after, isFork:false, ownerAffiliations:[OWNER, ORGANIZATION_MEMBER]){
+          pageInfo{ hasNextPage endCursor }
+          nodes{ languages(first:12, orderBy:{field:SIZE, direction:DESC}){ edges{ size node{ name color } } } } } } }"""
+    sizes, colors, after, repos = {}, {}, None, 0
+    while True:  # 20 per page: 100 times out once organisation repositories are included
+        page = gql(query, login=LOGIN, after=after)["user"]["repositories"]
+        for node in page["nodes"]:
+            repos += 1
+            for edge in node["languages"]["edges"]:
+                name = edge["node"]["name"]
+                if name in IGNORED:
+                    continue
+                sizes[name] = sizes.get(name, 0) + edge["size"]
+                colors[name] = edge["node"]["color"] or "#8b949e"
+        if not page["pageInfo"]["hasNextPage"]:
+            break
+        after = page["pageInfo"]["endCursor"]
+    total = sum(sizes.values()) or 1
+    ranked = sorted(sizes.items(), key=lambda kv: -kv[1])
+    top = [(n, s / total, colors[n]) for n, s in ranked[:7]]
+    rest = sum(s for _, s in ranked[7:]) / total
+    if rest > 0.0005:
+        top.append(("Other", rest, None))
+    print(f"languages: {repos} repositories, {len(sizes)} languages, top={[(n, round(p * 100, 1)) for n, p, _ in top]}")
+    return top
+
+
+def wakatime():
+    key = os.environ.get("WAKATIME_API_KEY", "").strip()
+    if not key:
+        print("wakatime: no key, card skipped")
+        return None
+    req = urllib.request.Request(
+        "https://wakatime.com/api/v1/users/current/stats/last_7_days",
+        headers={"Authorization": "Basic " + base64.b64encode(key.encode()).decode(),
+                 "User-Agent": "profile-cards"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as res:
+            data = json.load(res).get("data") or {}
+    except urllib.error.HTTPError as err:
+        print(f"wakatime: HTTP {err.code}, card skipped")
+        return None
+    seconds = data.get("total_seconds") or 0
+    print(f"wakatime: status={data.get('status')} up_to_date={data.get('is_up_to_date')} seconds={seconds}")
+    if seconds <= 0:
+        return None
+    langs = [(l["name"], (l.get("percent") or 0) / 100, None) for l in data.get("languages", [])[:6]]
+    return dict(total=data.get("human_readable_total", ""), daily=data.get("human_readable_daily_average", ""),
+                langs=langs)
+
+
+# ---------------------------------------------------------------- svg
+
+def fmt(n):
+    return f"{n:,}"
+
+
+def days_label(n):
+    return f"{n} day" if n == 1 else f"{n} days"
+
+
+def svg(height, body, t, title):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{height}" viewBox="0 0 {W} {height}" '
+            f'role="img" aria-label="{escape(title)}">'
+            f'<title>{escape(title)}</title>'
+            f'<style>text{{font-family:{FONT};fill:{t["text"]}}} .m{{fill:{t["muted"]}}}</style>'
+            f'<rect x="0.5" y="0.5" width="{W - 1}" height="{height - 1}" rx="10" fill="none" stroke="{t["border"]}"/>'
+            f'{body}</svg>')
+
+
+def header(t, title, right):
+    return (f'<text x="{PAD}" y="34" font-size="16" font-weight="600">{escape(title)}</text>'
+            f'<text x="{W - PAD}" y="34" font-size="12" text-anchor="end" class="m">{escape(right)}</text>')
+
+
+def overview_card(a, t, updated):
+    tiles = [
+        (fmt(a["total"]), "Contributions"),
+        (fmt(a["commits"]), "Commits"),
+        (fmt(a["merged"]), f"Pull requests merged · {fmt(a['opened'])} opened"),
+        (fmt(a["active"]), f"Active days · of {a['days']}"),
+        (days_label(a["longest"]), "Longest streak"),
+        (days_label(a["current"]), "Current streak"),
+        (fmt(a["best"]), f"Busiest day · {a['best_day'].day} {a['best_day']:%b %Y}"),
+        (f"{a['per_active_day']:.1f}", "Contributions per active day"),
+    ]
+    cols, gap, th, top = 4, 12, 72, 54
+    tw = (W - 2 * PAD - (cols - 1) * gap) / cols
+    body = [header(t, "Last 12 months", f"private and organisation work included · updated {updated.day} {updated:%b %Y}")]
+    for i, (value, label) in enumerate(tiles):
+        x = PAD + (i % cols) * (tw + gap)
+        y = top + (i // cols) * (th + gap)
+        body.append(f'<rect x="{x:.1f}" y="{y}" width="{tw:.1f}" height="{th}" rx="8" fill="{t["tile"]}"/>'
+                    f'<text x="{x + 16:.1f}" y="{y + 33}" font-size="24" font-weight="600">{escape(value)}</text>'
+                    f'<text x="{x + 16:.1f}" y="{y + 55}" font-size="12" class="m">{escape(label)}</text>')
+    height = top + 2 * th + gap + PAD
+    return svg(height, "".join(body), t, "Last 12 months of GitHub activity")
+
+
+def nice_step(maximum, ticks=4):
+    raw = max(maximum, 1) / ticks
+    mag = 10 ** (len(str(int(raw))) - 1)
+    for m in (1, 2, 2.5, 5, 10):
+        if raw <= m * mag:
+            return int(m * mag) or 1
+    return int(10 * mag)
+
+
+def contributions_card(a, t):
+    weeks = a["weeks"]
+    totals = [sum(c for _, c in w) for w in weeks]
+    step = nice_step(max(totals))
+    ymax = step * 4
+    left, right, top, bottom = PAD + 34, W - PAD, 62, 232
+    slot = (right - left) / len(weeks)
+    bar = slot * 0.7
+    y = lambda v: bottom - (bottom - top) * v / ymax
+    avg = sum(totals) / len(totals)
+    peak = max(range(len(totals)), key=totals.__getitem__)
+
+    body = [header(t, "Contributions per week",
+                   f"{fmt(a['total'])} in the last 12 months · {avg:,.0f} a week on average")]
+    for i in range(5):
+        v = step * i
+        body.append(f'<line x1="{left}" x2="{right}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="{t["grid"]}"/>'
+                    f'<text x="{left - 8}" y="{y(v) + 4:.1f}" font-size="11" text-anchor="end" class="m">{fmt(v)}</text>')
+    for i, v in enumerate(totals):
+        if not v:
+            continue
+        x = left + i * slot + (slot - bar) / 2
+        h = max(bottom - y(v), 2)
+        body.append(f'<rect x="{x:.1f}" y="{bottom - h:.1f}" width="{bar:.1f}" height="{h:.1f}" rx="2" '
+                    f'fill="{t["peak"] if i == peak else t["bar"]}"><title>Week of {weeks[i][0][0].day} {weeks[i][0][0]:%b %Y}: {fmt(v)}</title></rect>')
+    px = left + peak * slot + slot / 2
+    anchor = "end" if peak > len(weeks) * 0.8 else "middle"
+    body.append(f'<text x="{px:.1f}" y="{y(totals[peak]) - 7:.1f}" font-size="11" font-weight="600" '
+                f'text-anchor="{anchor}">{fmt(totals[peak])}</text>')
+    body.append(f'<line x1="{left}" x2="{right}" y1="{y(avg):.1f}" y2="{y(avg):.1f}" stroke="{t["avg"]}" '
+                f'stroke-dasharray="4 4"/>')
+    last = -99
+    for i, w in enumerate(weeks):
+        first = w[0][0]
+        if (i == 0 or first.month != weeks[i - 1][0][0].month) and i - last >= 3:
+            label = f"{first:%b}" if first.month != 1 or i == 0 else f"{first:%b %Y}"
+            body.append(f'<text x="{left + i * slot:.1f}" y="{bottom + 20}" font-size="11" class="m">{label}</text>')
+            last = i
+    return svg(bottom + 20 + PAD, "".join(body), t, "Contributions per week over the last 12 months")
+
+
+def language_bar(items, t, top):
+    left, right, h = PAD, W - PAD, 10
+    width = right - left
+    parts, x = [], left
+    for name, share, color in items:
+        w = width * share
+        parts.append(f'<rect x="{x:.2f}" y="{top}" width="{max(w, 0):.2f}" height="{h}" fill="{color or t["other"]}"/>')
+        x += w
+    clip = f'clip-{top}'
+    bar = (f'<clipPath id="{clip}"><rect x="{left}" y="{top}" width="{width}" height="{h}" rx="5"/></clipPath>'
+           f'<g clip-path="url(#{clip})">{"".join(parts)}</g>')
+    cols, row_h = 4, 24
+    col_w = width / cols
+    legend = []
+    for i, (name, share, color) in enumerate(items):
+        cx = left + (i % cols) * col_w
+        cy = top + h + 30 + (i // cols) * row_h
+        legend.append(f'<circle cx="{cx + 5:.1f}" cy="{cy - 4}" r="5" fill="{color or t["other"]}"/>'
+                      f'<text x="{cx + 16:.1f}" y="{cy}" font-size="13">{escape(name)}</text>'
+                      f'<text x="{cx + col_w - 18:.1f}" y="{cy}" font-size="12" text-anchor="end" class="m">'
+                      f'{share * 100:.1f}%</text>')
+    rows = (len(items) + cols - 1) // cols
+    return bar + "".join(legend), top + h + 30 + (rows - 1) * row_h + PAD - 2
+
+
+def languages_card(items, t):
+    body, bottom = language_bar(items, t, 56)
+    return svg(bottom, header(t, "Languages", "by code size · personal and organisation repositories") + body,
+               t, "Most used languages")
+
+
+def wakatime_card(w, t):
+    body, bottom = language_bar(w["langs"], t, 56)
+    return svg(bottom, header(t, f"Coding time · {w['total']} over the last 7 days",
+                              f"{w['daily']} a day on average · via WakaTime") + body, t, "Coding time (WakaTime)")
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    if not TOKEN:
+        sys.exit("GH_TOKEN is not set")
+    os.makedirs(OUT, exist_ok=True)
+    today = dt.date.today()
+    a, langs, waka = activity(), languages(), wakatime()
+    for name, t in THEMES.items():
+        files = {"overview": overview_card(a, t, today), "contributions": contributions_card(a, t),
+                 "languages": languages_card(langs, t)}
+        if waka:
+            files["wakatime"] = wakatime_card(waka, t)
+        for card, content in files.items():
+            with open(f"{OUT}/{card}-{name}.svg", "w", encoding="utf-8") as f:
+                f.write(content)
+    print("written:", sorted(os.listdir(OUT)))
+
+
+if __name__ == "__main__":
+    main()
