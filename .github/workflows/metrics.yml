@@ -78,7 +78,7 @@ jobs:
           plugin_followup_sections: user
           plugin_languages: yes
           plugin_languages_limit: 8
-          plugin_languages_ignored: html, css, scss, jupyter notebook, dockerfile, shell
+          plugin_languages_ignored: html, css, scss, jupyter notebook, dockerfile, shell, mdx, plpgsql, handlebars
           plugin_languages_details: percentage
 
       - name: WakaTime
