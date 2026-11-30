@@ -54,14 +54,12 @@
   </picture>
 </p>
 
-<!-- Once WakaTime has a few days of data, uncomment:
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./cards/wakatime-dark.svg">
     <img alt="Coding time over the last 7 days (WakaTime)" src="./cards/wakatime-light.svg" width="100%">
   </picture>
 </p>
--->
 
 <p align="center"><sub>Most of my work lives in private repositories: these cards count it, but never show code or repository names. Refreshed daily by <a href=".github/workflows/metrics.yml">a workflow</a>.</sub></p>
 <!-- METRICS:END -->
