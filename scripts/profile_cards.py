@@ -250,6 +250,53 @@ def contributions_card(a, t):
     return svg(bottom + 20 + PAD, "".join(body), t, "Contributions per week over the last 12 months")
 
 
+def monthly_card(a, t):
+    by_month = {}
+    for w in a["weeks"]:
+        for d, c in w:
+            by_month[(d.year, d.month)] = by_month.get((d.year, d.month), 0) + c
+    months = sorted(by_month)[-12:]  # the calendar starts a year ago today: drop that stub month
+    totals = [by_month[m] for m in months]
+    last_day = a["weeks"][-1][-1][0]
+    partial = (last_day + dt.timedelta(days=1)).month == last_day.month  # current month not over yet
+    complete = totals[:-1] if partial else totals
+    avg = sum(complete) / len(complete)
+    peak = max(range(len(complete)), key=complete.__getitem__)
+
+    step = nice_step(max(totals))
+    ymax = step * 4
+    left, right, top, bottom = PAD + 40, W - PAD, 62, 232
+    slot = (right - left) / len(months)
+    bar = slot * 0.62
+    y = lambda v: bottom - (bottom - top) * v / ymax
+    py, pm = months[peak]
+    body = [header(t, "Contributions per month",
+                   f"busiest: {dt.date(py, pm, 1):%B %Y} · {avg:,.0f} a month on average")]
+    for i in range(5):
+        v = step * i
+        body.append(f'<line x1="{left}" x2="{right}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="{t["grid"]}"/>'
+                    f'<text x="{left - 8}" y="{y(v) + 4:.1f}" font-size="11" text-anchor="end" class="m">{fmt(v)}</text>')
+    body.append(f'<line x1="{left}" x2="{right}" y1="{y(avg):.1f}" y2="{y(avg):.1f}" stroke="{t["avg"]}" '
+                f'stroke-dasharray="4 4"/>')
+    for i, ((yr, mo), v) in enumerate(zip(months, totals)):
+        cx = left + i * slot + slot / 2
+        month = dt.date(yr, mo, 1)
+        so_far = partial and i == len(months) - 1
+        if v:
+            h = max(bottom - y(v), 2)
+            faded = ' opacity="0.55"' if so_far else ""
+            body.append(f'<rect x="{cx - bar / 2:.1f}" y="{bottom - h:.1f}" width="{bar:.1f}" height="{h:.1f}" rx="3" '
+                        f'fill="{t["peak"] if i == peak else t["bar"]}"{faded}>'
+                        f'<title>{month:%B %Y}: {fmt(v)}{" so far" if so_far else ""}</title></rect>')
+        weight = ' font-weight="600"' if i == peak else ' class="m"'
+        body.append(f'<text x="{cx:.1f}" y="{y(v) - 7:.1f}" font-size="11" text-anchor="middle"{weight}>{fmt(v)}</text>')
+        label = f"{month:%b}" + (" so far" if so_far else "")
+        body.append(f'<text x="{cx:.1f}" y="{bottom + 20}" font-size="11" text-anchor="middle" class="m">{label}</text>')
+        if i == 0 or mo == 1:
+            body.append(f'<text x="{cx:.1f}" y="{bottom + 34}" font-size="10" text-anchor="middle" class="m">{yr}</text>')
+    return svg(bottom + 34 + PAD, "".join(body), t, "Contributions per month over the last 12 months")
+
+
 def language_bar(items, t, top):
     left, right, h = PAD, W - PAD, 10
     width = right - left
@@ -297,7 +344,7 @@ def main():
     a, langs, waka = activity(), languages(), wakatime()
     for name, t in THEMES.items():
         files = {"overview": overview_card(a, t, today), "contributions": contributions_card(a, t),
-                 "languages": languages_card(langs, t)}
+                 "monthly": monthly_card(a, t), "languages": languages_card(langs, t)}
         if waka:
             files["wakatime"] = wakatime_card(waka, t)
         for card, content in files.items():
