@@ -9,7 +9,7 @@
         aria-labelledby="descId"
       >
         <title id="titleId">Maxime Antoine&#39;s GitHub Stats, Rank: B+</title>
-        <desc id="descId">Total Commits  (last year) : 4439, Total PRs: 1643, Total PRs Merged: 1600, Contributed to (last year): 23</desc>
+        <desc id="descId">Total Commits  (last year) : 4440, Total PRs: 1643, Total PRs Merged: 1600, Contributed to (last year): 23</desc>
         <style>
           .header {
             font: 600 18px 'Segoe UI', Ubuntu, Sans-Serif;
@@ -73,7 +73,7 @@
         stroke-dashoffset: 251.32741228718345;
       }
       to {
-        stroke-dashoffset: 98.36251564975221;
+        stroke-dashoffset: 98.36251512580982;
       }
     }
   
