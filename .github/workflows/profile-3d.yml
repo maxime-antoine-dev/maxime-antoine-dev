@@ -1,0 +1,44 @@
+# Draws the contribution calendar in 3D with yoshi389111/github-profile-3d-contrib,
+# every theme into profile-3d-contrib/; the README shows profile-night-view.svg.
+# Pinned to v0.9.3's commit. It keeps the built-in token, which reaches this repository
+# alone: the calendar still counts private work, since the profile shows private
+# contributions. 02:00 UTC is 03:00 in Paris in winter, apart from the koi (00:20)
+# and the activity cards (04:17).
+name: Profile 3D
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/profile-3d.yml]
+
+permissions:
+  contents: write
+
+concurrency: profile-3d
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: yoshi389111/github-profile-3d-contrib@7d95e7d4cdc028dd1e1cbd957d65f35efb12ae39 # v0.9.3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USERNAME: ${{ github.repository_owner }}
+
+      - name: Commit the calendar if it changed
+        shell: bash
+        run: |
+          git add profile-3d-contrib
+          if git diff --cached --quiet; then
+            echo "The calendar is unchanged; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "chore: draw the 3d contribution calendar"
+          git pull --quiet --rebase
+          git push --quiet
