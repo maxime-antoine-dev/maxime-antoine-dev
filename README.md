@@ -57,7 +57,7 @@
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./cards/wakatime-dark.svg">
-    <img alt="Coding time over the last 7 days (WakaTime)" src="./cards/wakatime-light.svg" width="100%">
+    <img alt="Coding time over the last 30 days (WakaTime)" src="./cards/wakatime-light.svg" width="100%">
   </picture>
 </p>
 
